@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>泰雅傳統農耕學習單 (115學年度 第二學期)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f3f4f6; }
+        .page-step { display: none; }
+        .page-step.active { display: block; animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* 隱藏捲軸但保持可捲動 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #10b981; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #059669; }
+
+        /* 單選題美化 */
+        input[type="radio"]:checked + div {
+            background-color: #ecfdf5; /* emerald-50 */
+            border-color: #34d399; /* emerald-400 */
+        }
+        
+        /* 連連看按鈕樣式 */
+        .match-btn.selected { transform: scale(1.05); box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.5); }
+        .match-btn.matched { background-color: #f3f4f6; border-color: #9ca3af; color: #9ca3af; cursor: not-allowed; }
+
+        /* 列印專屬樣式 (強化彩色列印與背景，並防止溢出空白頁) */
+        @media print {
+            html, body { 
+                background-color: #f3f4f6; 
+                margin: 0; 
+                padding: 0; 
+                height: 100%;
+                -webkit-print-color-adjust: exact !important; 
+                print-color-adjust: exact !important; 
+            }
+            #view-home, #view-student, #view-teacher-login, #view-teacher-dashboard { display: none !important; }
+            #view-print { display: block !important; }
+            .no-print { display: none !important; }
+            .print-page { 
+                page-break-after: always; 
+                padding: 15mm; 
+                width: 210mm; 
+                height: 296mm; /* 稍微小於 A4 實際高度以防止溢出 */
+                box-sizing: border-box;
+                background-color: white; /* 紙張底色為白 */
+                box-shadow: none;
+                margin: 0;
+                overflow: hidden; /* 防止內容撐開頁面 */
+            }
+            .print-page:last-child { page-break-after: avoid; page-break-inside: avoid; }
+            @page { size: A4 portrait; margin: 0; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased min-h-screen">
+
+    <!-- ==================== 首頁 ==================== -->
+    <div id="view-home" class="container mx-auto px-4 py-16 max-w-3xl text-center">
+        <div class="text-7xl mb-6">🌾</div>
+        <h1 class="text-5xl md:text-6xl font-black text-emerald-800 mb-6 tracking-wide">泰雅傳統農耕</h1>
+        <p class="text-2xl md:text-3xl text-emerald-700 mb-12 font-black bg-emerald-100 inline-block px-8 py-3 rounded-full shadow-sm border-2 border-emerald-200">115學年度 第二學期 課程學習單</p>
+        
+        <div class="flex flex-col sm:flex-row gap-8 justify-center">
+            <button onclick="switchView('view-student')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-3xl font-black py-10 px-12 rounded-3xl shadow-xl transition-transform transform hover:-translate-y-2 w-full sm:w-auto border-b-8 border-emerald-800">
+                <span class="text-6xl block mb-4">👦🏽👧🏻</span> 我是學生<br><span class="text-xl font-bold opacity-90 mt-2 block">開始填寫學習單</span>
+            </button>
+            <button onclick="switchView('view-teacher-login')" class="bg-amber-500 hover:bg-amber-600 text-white text-3xl font-black py-10 px-12 rounded-3xl shadow-xl transition-transform transform hover:-translate-y-2 w-full sm:w-auto border-b-8 border-amber-700">
+                <span class="text-6xl block mb-4">👩‍🏫</span> 我是老師<br><span class="text-xl font-bold opacity-90 mt-2 block">批改與列印</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 教師登入頁 ==================== -->
+    <div id="view-teacher-login" class="hidden container mx-auto px-4 py-20 max-w-lg text-center">
+        <h2 class="text-4xl font-black text-amber-800 mb-8 flex justify-center items-center gap-3"><span class="text-5xl">🔐</span> 教師專區</h2>
+        <div class="bg-white p-10 rounded-3xl shadow-2xl border-t-8 border-amber-500">
+            <p class="text-gray-600 mb-8 font-bold text-xl">請輸入教師密碼以檢視學生繳交狀況</p>
+            <input type="password" id="teacher-pwd" placeholder="請輸入密碼" class="w-full border-4 border-gray-200 rounded-2xl p-5 text-3xl text-center mb-6 focus:border-amber-500 outline-none transition-colors">
+            <button onclick="verifyTeacher()" class="w-full bg-amber-500 text-white font-black py-5 rounded-2xl hover:bg-amber-600 text-2xl shadow-lg border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 transition-all">進入後台</button>
+            <p id="login-error" class="text-red-600 font-black mt-6 hidden bg-red-100 py-3 rounded-xl text-xl">❌ 密碼錯誤，請重新輸入</p>
+        </div>
+        <button onclick="switchView('view-home')" class="mt-10 text-gray-500 hover:text-gray-800 font-bold text-xl underline transition-colors">返回首頁</button>
+    </div>
+
+    <!-- ==================== 教師後台 (Dashboard) ==================== -->
+    <div id="view-teacher-dashboard" class="hidden container mx-auto px-4 py-10 max-w-5xl">
+        <div class="flex flex-col sm:flex-row justify-between items-center mb-8 gap-6 bg-white p-6 rounded-3xl shadow-md border-2 border-gray-200">
+            <h2 class="text-3xl md:text-4xl font-black text-emerald-800 flex items-center gap-3"><span class="text-4xl">📋</span> 學生學習單繳交清單</h2>
+            <button onclick="switchView('view-home')" class="bg-gray-200 text-gray-800 px-8 py-3 rounded-xl font-bold text-xl hover:bg-gray-300 border-2 border-gray-300 transition-colors">登出</button>
+        </div>
+        
+        <div class="bg-white rounded-3xl shadow-xl p-8 border-t-8 border-emerald-500">
+            <div id="loading-msg" class="text-center text-gray-500 font-bold text-2xl py-16 flex flex-col items-center">
+                <span class="text-6xl mb-6 inline-block animate-spin">⏳</span> 正在從雲端讀取資料...
+            </div>
+            <ul id="student-list" class="divide-y-2 divide-gray-100 hidden">
+                <!-- 學生名單由 JS 產生 -->
+            </ul>
+        </div>
+    </div>
+
+    <!-- ==================== 學生作答區 ==================== -->
+    <div id="view-student" class="hidden container mx-auto px-4 py-10 max-w-4xl relative pb-24">
+        
+        <!-- 進度指示器 -->
+        <div class="flex justify-between items-center mb-12 relative px-4">
+            <div class="absolute top-1/2 left-6 right-6 h-3 bg-gray-200 -z-10 transform -translate-y-1/2 rounded-full"></div>
+            <div class="step-dot w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center font-black text-2xl border-4 border-white shadow-lg transition-colors" id="step-dot-1">1</div>
+            <div class="step-dot w-16 h-16 rounded-full bg-gray-300 text-gray-500 flex items-center justify-center font-black text-2xl border-4 border-white shadow-lg transition-colors" id="step-dot-2">2</div>
+            <div class="step-dot w-16 h-16 rounded-full bg-gray-300 text-gray-500 flex items-center justify-center font-black text-2xl border-4 border-white shadow-lg transition-colors" id="step-dot-3">3</div>
+            <div class="step-dot w-16 h-16 rounded-full bg-gray-300 text-gray-500 flex items-center justify-center font-black text-2xl border-4 border-white shadow-lg transition-colors" id="step-dot-4">4</div>
+        </div>
+
+        <div class="bg-white p-8 md:p-12 rounded-3xl shadow-2xl border-t-8 border-emerald-500 relative">
+            
+            <!-- 第 1 頁：報到與選擇題 (1-3) -->
+            <div id="step-1" class="page-step active">
+                <h2 class="text-4xl font-black text-emerald-800 mb-8 border-b-4 border-emerald-100 pb-4 flex items-center gap-3"><span class="text-4xl">📝</span> 報到與農耕知識</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10 bg-gray-50 p-8 rounded-3xl border-2 border-gray-200 shadow-sm">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-3 text-xl">班級</label>
+                        <input type="text" id="stu-class" placeholder="例如：五年甲班" class="w-full border-4 border-gray-200 rounded-2xl p-4 focus:border-emerald-500 outline-none text-xl transition-colors">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-3 text-xl">姓名</label>
+                        <input type="text" id="stu-name" placeholder="請輸入你的名字" class="w-full border-4 border-gray-200 rounded-2xl p-4 focus:border-emerald-500 outline-none text-xl transition-colors">
+                    </div>
+                </div>
+
+                <!-- Q1 多選 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-amber-900 mb-5 bg-amber-50 p-4 rounded-xl border-l-8 border-amber-500">Q1. 從115年9月到現在，我們在田裡種了哪些泰雅傳統作物？ (可以複選喔)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <label class="flex items-center gap-4 cursor-pointer p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 hover:bg-emerald-50 transition-all bg-white shadow-sm">
+                            <input type="checkbox" name="q1" value="小米" class="w-8 h-8 text-emerald-600 rounded">
+                            <span class="text-2xl font-bold text-gray-800">小米 (trakis)</span>
+                        </label>
+                        <label class="flex items-center gap-4 cursor-pointer p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 hover:bg-emerald-50 transition-all bg-white shadow-sm">
+                            <input type="checkbox" name="q1" value="樹豆" class="w-8 h-8 text-emerald-600 rounded">
+                            <span class="text-2xl font-bold text-gray-800">樹豆 (singut)</span>
+                        </label>
+                        <label class="flex items-center gap-4 cursor-pointer p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 hover:bg-emerald-50 transition-all bg-white shadow-sm">
+                            <input type="checkbox" name="q1" value="糯玉米" class="w-8 h-8 text-emerald-600 rounded">
+                            <span class="text-2xl font-bold text-gray-800">糯玉米 (qetun)</span>
+                        </label>
+                        <label class="flex items-center gap-4 cursor-pointer p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 hover:bg-emerald-50 transition-all bg-white shadow-sm">
+                            <input type="checkbox" name="q1" value="地瓜" class="w-8 h-8 text-emerald-600 rounded">
+                            <span class="text-2xl font-bold text-gray-800">地瓜 (ngahi')</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Q2 單選 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-blue-900 mb-5 bg-blue-50 p-4 rounded-xl border-l-8 border-blue-500">Q2. 為什麼農夫在種植前，要先辛苦地「整地」鬆土呢？</h3>
+                    <div class="flex flex-col gap-4">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q2" value="讓土壤充滿空氣，幫助植物根部呼吸" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">A. 讓土壤充滿空氣，幫助植物根部呼吸</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q2" value="為了把土弄髒，讓衣服看起來有工作的痕跡" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">B. 為了把土弄髒，讓衣服看起來有工作的痕跡</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q2" value="只是為了把土裡的蚯蚓趕走" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">C. 只是為了把土裡的蚯蚓趕走</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Q3 單選 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-blue-900 mb-5 bg-blue-50 p-4 rounded-xl border-l-8 border-blue-500">Q3. 植物種下去之後，為什麼還要一直「除草」呢？</h3>
+                    <div class="flex flex-col gap-4">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q3" value="因為雜草的顏色不好看" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">A. 因為雜草的顏色不好看</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q3" value="避免雜草搶走土壤裡的養分和水分" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">B. 避免雜草搶走土壤裡的養分和水分</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q3" value="為了讓田裡看起來比較空曠" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">C. 為了讓田裡看起來比較空曠</div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="text-right mt-12">
+                    <button onclick="nextStep(2)" class="bg-emerald-600 text-white font-black py-4 px-10 rounded-full hover:bg-emerald-700 text-2xl shadow-xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all inline-flex items-center gap-3 ml-auto">下一頁 ➔</button>
+                </div>
+            </div>
+
+            <!-- 第 2 頁：文化知識與連連看 (Q4-Q6) -->
+            <div id="step-2" class="page-step">
+                <h2 class="text-4xl font-black text-emerald-800 mb-8 border-b-4 border-emerald-100 pb-4 flex items-center gap-3"><span class="text-4xl">🌿</span> 泰雅文化與連連看</h2>
+                
+                <!-- Q4 單選 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-amber-900 mb-5 bg-amber-50 p-4 rounded-xl border-l-8 border-amber-500">Q4. 泰雅族最神聖的傳統作物，從播種到收成都有專屬祭典的是哪一種？</h3>
+                    <div class="flex flex-col gap-4">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q4" value="樹豆 (singut)" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">A. 樹豆 (singut)</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q4" value="地瓜 (ngahi')" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">B. 地瓜 (ngahi')</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q4" value="小米 (trakis)" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">C. 小米 (trakis)</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Q5 單選 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-amber-900 mb-5 bg-amber-50 p-4 rounded-xl border-l-8 border-amber-500">Q5. 泰雅族人會用哪一句話來感謝土地賜予我們豐富的食物？</h3>
+                    <div class="flex flex-col gap-4">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q5" value="mhuway su' rhzyal" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">A. mhuway su' rhzyal (謝謝你，土地)</div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="q5" value="lokah su'" class="peer sr-only">
+                            <div class="p-5 rounded-2xl border-4 border-gray-100 hover:border-emerald-400 transition-all text-xl font-bold text-gray-700 bg-white shadow-sm">B. lokah su' (你好嗎/加油)</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Q6 連連看 -->
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-purple-900 mb-3 bg-purple-50 p-4 rounded-xl border-l-8 border-purple-500">Q6. 泰雅語連連看大挑戰</h3>
+                    <p class="text-gray-600 font-bold mb-6 ml-2 text-lg">💡 提示：先點擊左邊的泰雅語，再點擊右邊對應的中文，配對正確就會連成一線喔！</p>
+                    
+                    <div class="relative bg-white border-4 border-dashed border-purple-300 rounded-3xl p-8 min-h-[400px] flex items-stretch shadow-inner" id="matching-container">
+                        <!-- Canvas 用於繪製連線 -->
+                        <canvas id="match-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-0"></canvas>
+                        
+                        <div class="flex justify-between w-full relative z-10">
+                            <!-- 左側：泰雅語 -->
+                            <div class="flex flex-col justify-between gap-5 w-5/12" id="match-left">
+                                <button class="match-btn left text-xl font-bold bg-white border-4 border-purple-200 hover:border-purple-400 py-4 rounded-2xl shadow transition-all w-full" data-val="trakis" onclick="handleMatchClick(this, 'left')">trakis</button>
+                                <button class="match-btn left text-xl font-bold bg-white border-4 border-purple-200 hover:border-purple-400 py-4 rounded-2xl shadow transition-all w-full" data-val="singut" onclick="handleMatchClick(this, 'left')">singut</button>
+                                <button class="match-btn left text-xl font-bold bg-white border-4 border-purple-200 hover:border-purple-400 py-4 rounded-2xl shadow transition-all w-full" data-val="qetun" onclick="handleMatchClick(this, 'left')">qetun</button>
+                                <button class="match-btn left text-xl font-bold bg-white border-4 border-purple-200 hover:border-purple-400 py-4 rounded-2xl shadow transition-all w-full" data-val="thbu" onclick="handleMatchClick(this, 'left')">thbu'</button>
+                                <button class="match-btn left text-xl font-bold bg-white border-4 border-purple-200 hover:border-purple-400 py-4 rounded-2xl shadow transition-all w-full" data-val="ngahi" onclick="handleMatchClick(this, 'left')">ngahi'</button>
+                            </div>
+                            
+                            <!-- 右側：中文 (順序打亂) -->
+                            <div class="flex flex-col justify-between gap-5 w-5/12" id="match-right">
+                                <button class="match-btn right text-xl font-bold bg-white border-4 border-blue-200 hover:border-blue-400 py-4 rounded-2xl shadow transition-all w-full" data-val="qetun" onclick="handleMatchClick(this, 'right')">玉米</button>
+                                <button class="match-btn right text-xl font-bold bg-white border-4 border-blue-200 hover:border-blue-400 py-4 rounded-2xl shadow transition-all w-full" data-val="ngahi" onclick="handleMatchClick(this, 'right')">地瓜</button>
+                                <button class="match-btn right text-xl font-bold bg-white border-4 border-blue-200 hover:border-blue-400 py-4 rounded-2xl shadow transition-all w-full" data-val="trakis" onclick="handleMatchClick(this, 'right')">小米</button>
+                                <button class="match-btn right text-xl font-bold bg-white border-4 border-blue-200 hover:border-blue-400 py-4 rounded-2xl shadow transition-all w-full" data-val="thbu" onclick="handleMatchClick(this, 'right')">黃瓜</button>
+                                <button class="match-btn right text-xl font-bold bg-white border-4 border-blue-200 hover:border-blue-400 py-4 rounded-2xl shadow transition-all w-full" data-val="singut" onclick="handleMatchClick(this, 'right')">樹豆</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center mt-12">
+                    <button onclick="prevStep(1)" class="bg-gray-200 text-gray-700 font-black py-4 px-8 rounded-full hover:bg-gray-300 text-xl border-b-4 border-gray-400 active:border-b-0 active:translate-y-1 transition-all">⬅ 上一頁</button>
+                    <button onclick="nextStep(3)" class="bg-emerald-600 text-white font-black py-4 px-10 rounded-full hover:bg-emerald-700 text-2xl shadow-xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all inline-flex items-center gap-3">下一頁 ➔</button>
+                </div>
+            </div>
+
+            <!-- 第 3 頁：心得與未來展望 (Q7-Q8) -->
+            <div id="step-3" class="page-step">
+                <h2 class="text-4xl font-black text-emerald-800 mb-8 border-b-4 border-emerald-100 pb-4 flex items-center gap-3"><span class="text-4xl">🌱</span> 心得與未來展望</h2>
+                
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-pink-900 mb-5 bg-pink-50 p-4 rounded-xl border-l-8 border-pink-500">Q7. 經過這大半年的農耕課，你有什麼心得？想對土地說什麼呢？</h3>
+                    <textarea id="stu-q7" rows="6" placeholder="寫下你的感動或覺得辛苦的地方... (mhuway su' rhzyal)" class="w-full border-4 border-gray-200 rounded-2xl p-5 text-xl focus:border-pink-500 outline-none resize-none transition-colors shadow-sm"></textarea>
+                </div>
+
+                <div class="mb-10">
+                    <h3 class="font-black text-2xl text-green-900 mb-5 bg-green-50 p-4 rounded-xl border-l-8 border-green-500">Q8. 如果未來你可以擁有一塊田地自己種蔬果，你最想種什麼？為什麼呢？</h3>
+                    <textarea id="stu-q8" rows="6" placeholder="我想種... 因為..." class="w-full border-4 border-gray-200 rounded-2xl p-5 text-xl focus:border-green-500 outline-none resize-none transition-colors shadow-sm"></textarea>
+                </div>
+                
+                <div class="flex justify-between items-center mt-12">
+                    <button onclick="prevStep(2)" class="bg-gray-200 text-gray-700 font-black py-4 px-8 rounded-full hover:bg-gray-300 text-xl border-b-4 border-gray-400 active:border-b-0 active:translate-y-1 transition-all">⬅ 上一頁</button>
+                    <button onclick="nextStep(4)" class="bg-emerald-600 text-white font-black py-4 px-10 rounded-full hover:bg-emerald-700 text-2xl shadow-xl border-b-4 border-emerald-800 active:border-b-0 active:translate-y-1 transition-all inline-flex items-center gap-3">下一頁 ➔</button>
+                </div>
+            </div>
+
+            <!-- 第 4 頁：確認送出 -->
+            <div id="step-4" class="page-step text-center py-10">
+                <div class="text-7xl mb-6">🔍</div>
+                <h2 class="text-4xl font-black text-emerald-800 mb-6">最後一步：檢視作答內容</h2>
+                
+                <div id="review-content" class="bg-white border-4 border-gray-100 p-8 rounded-3xl mb-10 text-left max-w-3xl mx-auto space-y-5 text-xl shadow-inner">
+                    <!-- 由 JS 動態產生檢視內容 -->
+                </div>
+
+                <div class="flex flex-col sm:flex-row justify-center gap-6 mt-12">
+                    <button onclick="prevStep(3)" class="bg-gray-200 text-gray-700 font-black py-5 px-10 rounded-full hover:bg-gray-300 text-2xl border-b-4 border-gray-400 active:border-b-0 active:translate-y-1 transition-all w-full sm:w-auto">⬅ 回去更改</button>
+                    <button onclick="submitWorksheet()" id="btn-submit" class="bg-red-500 text-white font-black py-5 px-12 rounded-full shadow-xl hover:bg-red-600 text-2xl border-b-4 border-red-700 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-3 w-full sm:w-auto">
+                        📤 確定送出給老師
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 完成畫面 -->
+            <div id="step-success" class="page-step text-center py-20">
+                <div class="text-9xl mb-8 animate-bounce">🎉</div>
+                <h2 class="text-5xl font-black text-emerald-600 mb-6">太棒了！學習單已成功送出</h2>
+                <p class="text-2xl text-gray-700 mb-12 font-bold bg-gray-100 inline-block px-8 py-3 rounded-xl border-2 border-gray-200">老師已經收到你的紀錄囉！mhuway su'！</p>
+                <div>
+                    <button onclick="switchView('view-home')" class="bg-gray-800 text-white font-black py-4 px-10 rounded-full hover:bg-gray-900 shadow-xl text-2xl border-b-4 border-gray-950 active:border-b-0 active:translate-y-1 transition-all">返回首頁</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ==================== 列印專用畫面 (由 JS 動態生成) ==================== -->
+    <div id="view-print" class="hidden bg-white text-black">
+        <!-- 列印內容會動態注入此處 -->
+    </div>
+
+    <!-- ==================== 程式邏輯 (Firebase + JS) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, getDocs, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 🔧 TODO: 部署到 GitHub 前，請替換為您的 Firebase 設定
+        // ==========================================
+        const fallbackConfig = {
+            apiKey: "AIzaSyCtKoWlOjDcQM8p1LxgDWPi_YDQcQR3O4g",
+  authDomain: "klapay-qmayah.firebaseapp.com",
+  projectId: "klapay-qmayah",
+  storageBucket: "klapay-qmayah.firebasestorage.app",
+  messagingSenderId: "536692376017",
+  appId: "1:536692376017:web:6a329ed309fb0925dc20f0",
+  measurementId: "G-EL2YT8TM9J"
+        };
+
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : fallbackConfig;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'tayal-farming-app-v3';
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        
+        let currentUser = null;
+        let allStudentsData = []; 
+
+        // 登入 (Firebase 資安規範，支援平台驗證權杖)
+        async function initAuth() {
+            try { 
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth); 
+                }
+            } 
+            catch (error) { console.error("Firebase Auth Error:", error); }
+        }
+        initAuth();
+        onAuthStateChanged(auth, (user) => { currentUser = user; });
+
+        const dataPath = `artifacts/${appId}/public/data/worksheets`;
+
+        // === 輔助函數：取得單選題答案 ===
+        const getRadioVal = (name) => {
+            const el = document.querySelector(`input[name="${name}"]:checked`);
+            return el ? el.value : '';
+        }
+
+        // === 輔助函數：產生檢視頁面內容 ===
+        function populateReview() {
+            const matchTrans = {'trakis': 'trakis (小米)', 'singut': 'singut (樹豆)', 'qetun': 'qetun (玉米)', 'thbu': "thbu' (黃瓜)", 'ngahi': "ngahi' (地瓜)"};
+            const matchedString = matchedPairs.length > 0 ? matchedPairs.map(id => matchTrans[id]).join('、 ') : '<span class="text-red-500 font-bold">未完成配對</span>';
+            const q1Crops = Array.from(document.querySelectorAll('input[name="q1"]:checked')).map(cb => cb.value).join('、 ') || '<span class="text-red-500 font-bold">未選取</span>';
+            
+            document.getElementById('review-content').innerHTML = `
+                <div class="border-b-4 border-gray-200 pb-6 mb-6">
+                    <p class="font-black text-3xl text-emerald-800 mb-4">👤 基本資料</p>
+                    <p class="mb-2"><strong>班級：</strong> ${document.getElementById('stu-class').value || '<span class="text-red-500">未填寫</span>'}</p>
+                    <p><strong>姓名：</strong> ${document.getElementById('stu-name').value || '<span class="text-red-500">未填寫</span>'}</p>
+                </div>
+                <div class="space-y-4">
+                    <p><strong>Q1 傳統作物：</strong> <span class="text-emerald-700">${q1Crops}</span></p>
+                    <p><strong>Q2 整地原因：</strong> <span class="text-blue-700">${getRadioVal('q2') || '<span class="text-red-500 font-bold">未作答</span>'}</span></p>
+                    <p><strong>Q3 除草原因：</strong> <span class="text-blue-700">${getRadioVal('q3') || '<span class="text-red-500 font-bold">未作答</span>'}</span></p>
+                    <p><strong>Q4 神聖作物：</strong> <span class="text-amber-700">${getRadioVal('q4') || '<span class="text-red-500 font-bold">未作答</span>'}</span></p>
+                    <p><strong>Q5 感謝土地：</strong> <span class="text-amber-700">${getRadioVal('q5') || '<span class="text-red-500 font-bold">未作答</span>'}</span></p>
+                    <p><strong>Q6 連連看：</strong> <span class="text-purple-700">${matchedString}</span></p>
+                    <div class="pt-4 border-t-2 border-gray-100">
+                        <p class="mb-2"><strong>Q7 課程心得：</strong></p>
+                        <div class="bg-pink-50 p-4 rounded-xl border-2 border-pink-100 whitespace-pre-wrap">${document.getElementById('stu-q7').value || '<span class="text-red-500 font-bold">未作答</span>'}</div>
+                    </div>
+                    <div class="pt-4 border-t-2 border-gray-100">
+                        <p class="mb-2"><strong>Q8 未來展望：</strong></p>
+                        <div class="bg-green-50 p-4 rounded-xl border-2 border-green-100 whitespace-pre-wrap">${document.getElementById('stu-q8').value || '<span class="text-red-500 font-bold">未作答</span>'}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ===== 介面切換邏輯 =====
+        window.switchView = function(viewId) {
+            ['view-home', 'view-teacher-login', 'view-teacher-dashboard', 'view-student', 'view-print'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+
+            if(viewId === 'view-student') {
+                resetStudentForm();
+                document.getElementById('step-1').classList.add('active');
+                updateProgress(1);
+                initMatchingGame();
+            }
+        }
+
+        // ===== 學生作答邏輯 =====
+        function resetStudentForm() {
+            document.getElementById('stu-class').value = '';
+            document.getElementById('stu-name').value = '';
+            document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(el => el.checked = false);
+            document.getElementById('stu-q7').value = '';
+            document.getElementById('stu-q8').value = '';
+            
+            document.querySelectorAll('.page-step').forEach(el => el.classList.remove('active'));
+            document.querySelector('.flex.justify-between.items-center.mb-12').style.display = 'flex';
+            
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = false;
+            btn.innerHTML = "📤 確定送出給老師";
+            
+            resetMatchingGame();
+        }
+
+        window.nextStep = function(step) {
+            if(step === 2) {
+                const c = document.getElementById('stu-class').value.trim();
+                const n = document.getElementById('stu-name').value.trim();
+                if(!c || !n) { alert("⚠️ 嗨小農夫！請記得填寫班級和姓名喔！"); return; }
+            }
+            if(step === 4) {
+                populateReview(); // 進入第 4 頁前，先渲染檢視內容
+            }
+            document.querySelectorAll('.page-step').forEach(el => el.classList.remove('active'));
+            document.getElementById('step-' + step).classList.add('active');
+            updateProgress(step);
+            
+            if(step === 2) {
+                setTimeout(drawMatchingLines, 50); // 切換頁面後重新繪製連線確保位置正確
+            }
+        }
+
+        window.prevStep = function(step) {
+            document.querySelectorAll('.page-step').forEach(el => el.classList.remove('active'));
+            document.getElementById('step-' + step).classList.add('active');
+            updateProgress(step);
+        }
+
+        function updateProgress(step) {
+            for(let i=1; i<=4; i++) {
+                let dot = document.getElementById('step-dot-' + i);
+                if(i <= step) {
+                    dot.classList.replace('bg-gray-300', 'bg-emerald-600');
+                    dot.classList.replace('text-gray-500', 'text-white');
+                } else {
+                    dot.classList.replace('bg-emerald-600', 'bg-gray-300');
+                    dot.classList.replace('text-white', 'text-gray-500');
+                }
+            }
+        }
+
+        // ===== 連連看邏輯 =====
+        let matchLeftSel = null;
+        let matchRightSel = null;
+        let matchedPairs = []; // 儲存答對的項目 ['trakis', 'singut', ...]
+
+        function initMatchingGame() {
+            const canvas = document.getElementById('match-canvas');
+            const container = document.getElementById('matching-container');
+            if(canvas && container) {
+                canvas.width = container.offsetWidth;
+                canvas.height = container.offsetHeight;
+            }
+            window.addEventListener('resize', drawMatchingLines);
+        }
+
+        function resetMatchingGame() {
+            matchLeftSel = null;
+            matchRightSel = null;
+            matchedPairs = [];
+            document.querySelectorAll('.match-btn').forEach(btn => {
+                btn.classList.remove('selected', 'matched', 'bg-gray-100', 'text-gray-400');
+            });
+            drawMatchingLines();
+        }
+
+        window.handleMatchClick = function(btn, side) {
+            if(btn.classList.contains('matched')) return;
+
+            // 處理選取狀態
+            if(side === 'left') {
+                if(matchLeftSel) matchLeftSel.classList.remove('selected');
+                matchLeftSel = btn;
+            } else {
+                if(matchRightSel) matchRightSel.classList.remove('selected');
+                matchRightSel = btn;
+            }
+            btn.classList.add('selected');
+
+            // 判斷是否配對
+            if(matchLeftSel && matchRightSel) {
+                const valLeft = matchLeftSel.getAttribute('data-val');
+                const valRight = matchRightSel.getAttribute('data-val');
+
+                if(valLeft === valRight) {
+                    // 答對了
+                    matchLeftSel.classList.replace('selected', 'matched');
+                    matchRightSel.classList.replace('selected', 'matched');
+                    matchedPairs.push(valLeft);
+                    drawMatchingLines();
+                } else {
+                    // 答錯，震動提示並取消選取
+                    matchLeftSel.classList.remove('selected');
+                    matchRightSel.classList.remove('selected');
+                    // 簡易震動效果
+                    const l = matchLeftSel, r = matchRightSel;
+                    l.style.transform = "translateX(-5px)"; r.style.transform = "translateX(5px)";
+                    setTimeout(() => { l.style.transform = ""; r.style.transform = ""; }, 200);
+                }
+                matchLeftSel = null;
+                matchRightSel = null;
+            }
+        }
+
+        function drawMatchingLines() {
+            const canvas = document.getElementById('match-canvas');
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('matching-container');
+            
+            // 確保 canvas 尺寸與容器一致
+            canvas.width = container.offsetWidth;
+            canvas.height = container.offsetHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.lineWidth = 5; // 線條加粗
+            ctx.strokeStyle = '#10b981'; // 綠色連線
+            ctx.lineCap = 'round';
+
+            const containerRect = container.getBoundingClientRect();
+
+            matchedPairs.forEach(val => {
+                const btnLeft = document.querySelector(`.match-btn.left[data-val="${val}"]`);
+                const btnRight = document.querySelector(`.match-btn.right[data-val="${val}"]`);
+                
+                if(btnLeft && btnRight) {
+                    const rectL = btnLeft.getBoundingClientRect();
+                    const rectR = btnRight.getBoundingClientRect();
+                    
+                    // 計算相對於容器的座標
+                    const x1 = rectL.right - containerRect.left;
+                    const y1 = rectL.top + (rectL.height/2) - containerRect.top;
+                    const x2 = rectR.left - containerRect.left;
+                    const y2 = rectR.top + (rectR.height/2) - containerRect.top;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        // ===== 提交資料到 Firebase =====
+        window.submitWorksheet = async function() {
+            if (!currentUser) { alert("系統連線中，請稍後再試。"); return; }
+
+            const btn = document.getElementById('btn-submit');
+            btn.disabled = true;
+            btn.innerHTML = "⏳ 傳送中...";
+
+            const payload = {
+                className: document.getElementById('stu-class').value,
+                studentName: document.getElementById('stu-name').value,
+                q1Crops: Array.from(document.querySelectorAll('input[name="q1"]:checked')).map(cb => cb.value),
+                q2Plow: getRadioVal('q2'),
+                q3Weed: getRadioVal('q3'),
+                q4Sacred: getRadioVal('q4'),
+                q5Thanks: getRadioVal('q5'),
+                q6Matching: matchedPairs,
+                q7Reflection: document.getElementById('stu-q7').value,
+                q8Future: document.getElementById('stu-q8').value,
+                timestamp: new Date().toISOString()
+            };
+
+            try {
+                await addDoc(collection(db, dataPath), payload);
+                document.querySelectorAll('.page-step').forEach(el => el.classList.remove('active'));
+                document.getElementById('step-success').classList.add('active');
+                document.querySelector('.flex.justify-between.items-center.mb-12').style.display = 'none';
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                alert("傳送失敗！請確認 Firebase 的「規則(Rules)」設定是否允許寫入。");
+                btn.disabled = false;
+                btn.innerHTML = "📤 確定送出給老師";
+            }
+        }
+
+        // ===== 教師端邏輯 =====
+        window.verifyTeacher = function() {
+            if(document.getElementById('teacher-pwd').value === '660828') {
+                document.getElementById('teacher-pwd').value = '';
+                document.getElementById('login-error').classList.add('hidden');
+                switchView('view-teacher-dashboard');
+                fetchStudentsData();
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        async function fetchStudentsData() {
+            if (!currentUser) return;
+            const listContainer = document.getElementById('student-list');
+            const loading = document.getElementById('loading-msg');
+            listContainer.innerHTML = '';
+            listContainer.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            try {
+                const querySnapshot = await getDocs(collection(db, dataPath));
+                allStudentsData = [];
+                querySnapshot.forEach((doc) => allStudentsData.push({ id: doc.id, ...doc.data() }));
+
+                // 依時間排序 (最新在上)
+                allStudentsData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+                loading.classList.add('hidden');
+                listContainer.classList.remove('hidden');
+
+                if(allStudentsData.length === 0) {
+                    listContainer.innerHTML = '<li class="p-10 text-center text-gray-500 font-bold text-2xl bg-gray-50 rounded-2xl border-4 border-dashed border-gray-200">目前還沒有學生繳交學習單喔。</li>';
+                    return;
+                }
+
+                allStudentsData.forEach((data, index) => {
+                    const d = new Date(data.timestamp);
+                    const dateStr = `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                    
+                    const li = document.createElement('li');
+                    li.className = "py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6";
+                    li.innerHTML = `
+                        <div class="flex-grow">
+                            <p class="text-2xl font-black text-gray-800 mb-2">${data.className} - <span class="text-emerald-700">${data.studentName}</span></p>
+                            <p class="text-lg text-gray-500 font-bold flex items-center gap-2"><span>🕒</span> ${dateStr}</p>
+                        </div>
+                        <div class="flex gap-4 w-full sm:w-auto mt-4 sm:mt-0">
+                            <button onclick="printStudentWorksheet(${index})" class="flex-1 sm:flex-none bg-blue-100 hover:bg-blue-200 text-blue-800 border-2 border-blue-300 font-black py-3 px-6 rounded-xl transition-colors flex items-center justify-center gap-2 text-xl shadow-sm">
+                                🖨️ 檢視/列印
+                            </button>
+                            <button onclick="deleteStudentWorksheet('${data.id}')" class="flex-1 sm:flex-none bg-red-100 hover:bg-red-200 text-red-800 border-2 border-red-300 font-black py-3 px-6 rounded-xl transition-colors flex items-center justify-center gap-2 text-xl shadow-sm">
+                                🗑️ 刪除
+                            </button>
+                        </div>
+                    `;
+                    listContainer.appendChild(li);
+                });
+            } catch (error) {
+                console.error("Error fetching data: ", error);
+                loading.innerHTML = "❌ 讀取資料失敗，請確認 Firebase 設定與 Rules 權限。";
+            }
+        }
+
+        // ===== 刪除學習單邏輯 =====
+        window.deleteStudentWorksheet = async function(docId) {
+            if(!currentUser) return;
+            if(confirm("確定要刪除這份學習單嗎？刪除後無法恢復喔！")) {
+                try {
+                    await deleteDoc(doc(db, dataPath, docId));
+                    fetchStudentsData(); // 重新整理清單
+                } catch (error) {
+                    console.error("Delete error:", error);
+                    alert("刪除失敗，請檢查網路連線。");
+                }
+            }
+        }
+
+        // ===== 渲染列印頁面 (四頁設計，強化美編) =====
+        window.printStudentWorksheet = function(index) {
+            const data = allStudentsData[index];
+            const printContainer = document.getElementById('view-print');
+            
+            document.getElementById('view-teacher-dashboard').classList.add('hidden');
+            printContainer.classList.remove('hidden');
+            
+            // 處理連連看的顯示字串
+            const matchTrans = {'trakis': 'trakis (小米)', 'singut': 'singut (樹豆)', 'qetun': 'qetun (玉米)', 'thbu': "thbu' (黃瓜)", 'ngahi': "ngahi' (地瓜)"};
+            const matchedString = data.q6Matching && data.q6Matching.length > 0 ? data.q6Matching.map(id => `<span class="bg-purple-200 text-purple-900 px-4 py-2 rounded-full font-bold shadow-sm inline-block m-1.5">${matchTrans[id]}</span>`).join('') : '<span class="text-red-500 font-bold">未配對成功</span>';
+            
+            const q1CropsFormatted = data.q1Crops && data.q1Crops.length > 0 ? data.q1Crops.map(crop => `<span class="bg-emerald-100 text-emerald-800 px-4 py-2 rounded-full font-bold shadow-sm inline-block m-1.5">🌾 ${crop}</span>`).join('') : '<span class="text-gray-400">(未作答)</span>';
+
+            printContainer.innerHTML = `
+                <div class="no-print mb-4 flex flex-col sm:flex-row justify-between items-center bg-gray-800 text-white p-6 rounded-b-2xl sticky top-0 z-50 shadow-lg">
+                    <p class="font-bold text-xl mb-3 sm:mb-0">🖨️ 列印模式：請開啟瀏覽器列印對話框中的<span class="text-yellow-300">「背景圖形/顏色」</span>選項以達到最佳效果。</p>
+                    <button onclick="switchView('view-teacher-dashboard')" class="bg-white text-gray-900 px-8 py-3 rounded-xl font-bold text-xl hover:bg-gray-200 shadow border-b-4 border-gray-400 active:border-b-0 active:translate-y-1 transition-all">返回後台清單</button>
+                </div>
+                
+                <!-- ================= 列印第一頁：基本資料與Q1~Q3 ================= -->
+                <div class="print-page border-t-8 border-emerald-600 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 opacity-10 text-9xl transform translate-x-4 -translate-y-4">🌾</div>
+                    
+                    <div class="text-center mb-8 pb-6 border-b-2 border-emerald-100">
+                        <h1 class="text-4xl font-black mb-4 tracking-widest text-emerald-800">🌽 泰雅傳統農耕 🌱</h1>
+                        <p class="text-2xl font-bold bg-emerald-100 text-emerald-700 inline-block px-8 py-2 rounded-full shadow-sm">115學年度 第二學期 課程學習單</p>
+                    </div>
+                    
+                    <div class="flex justify-between items-center text-3xl font-bold mb-10 bg-amber-50 p-5 border-l-8 border-amber-500 rounded-r-xl shadow-sm">
+                        <span class="flex items-center gap-3">🏫 班級：<span class="text-gray-700 border-b-4 border-gray-400 pb-1">${data.className}</span></span>
+                        <span class="flex items-center gap-3">👦🏽👧🏻 姓名：<span class="text-gray-700 border-b-4 border-gray-400 pb-1">${data.studentName}</span></span>
+                    </div>
+
+                    <div class="mb-10">
+                        <h2 class="text-2xl font-black mb-4 text-emerald-800 bg-emerald-50 p-3 rounded-xl border-l-8 border-emerald-500 flex items-center gap-3">Q1. 我們種了哪些傳統作物？</h2>
+                        <div class="text-2xl p-6 border-4 border-dashed border-emerald-300 bg-white rounded-2xl min-h-[100px] shadow-inner flex flex-wrap gap-2 items-center">
+                            ${q1CropsFormatted}
+                        </div>
+                    </div>
+
+                    <div class="mb-10">
+                        <h2 class="text-2xl font-black mb-4 text-blue-800 bg-blue-50 p-3 rounded-xl border-l-8 border-blue-500 flex items-center gap-3">🚜 Q2. 為什麼種植前要先「整地」鬆土？</h2>
+                        <div class="text-2xl p-6 border-4 border-blue-100 bg-white rounded-2xl font-bold text-gray-700 min-h-[120px] flex items-center shadow-sm">${data.q2Plow ? `✅ ${data.q2Plow}` : '<span class="text-gray-400">(未作答)</span>'}</div>
+                    </div>
+
+                    <div class="mb-10">
+                        <h2 class="text-2xl font-black mb-4 text-blue-800 bg-blue-50 p-3 rounded-xl border-l-8 border-blue-500 flex items-center gap-3">🌿 Q3. 為什麼種植後還要一直「除草」？</h2>
+                        <div class="text-2xl p-6 border-4 border-blue-100 bg-white rounded-2xl font-bold text-gray-700 min-h-[120px] flex items-center shadow-sm">${data.q3Weed ? `✅ ${data.q3Weed}` : '<span class="text-gray-400">(未作答)</span>'}</div>
+                    </div>
+
+                    <div class="absolute bottom-6 right-8 text-gray-400 font-black text-xl">- 第 1 頁 -</div>
+                </div>
+
+                <!-- ================= 列印第二頁：Q4~Q6 ================= -->
+                <div class="print-page border-t-8 border-emerald-600 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 opacity-10 text-9xl transform translate-x-4 -translate-y-4">⛰️</div>
+                    
+                    <div class="text-center mb-10 border-b-2 border-emerald-100 pb-6">
+                        <h1 class="text-4xl font-black text-emerald-800 opacity-80 tracking-widest">泰雅傳統農耕 (續)</h1>
+                    </div>
+
+                    <div class="mb-12 mt-8">
+                        <h2 class="text-2xl font-black mb-4 text-amber-800 bg-amber-50 p-3 rounded-xl border-l-8 border-amber-500 flex items-center gap-3">🌾 Q4. 最神聖的傳統作物是哪一種？</h2>
+                        <div class="text-2xl p-6 border-4 border-amber-100 bg-white rounded-2xl font-bold text-gray-700 min-h-[130px] flex items-center shadow-sm">${data.q4Sacred ? `✅ ${data.q4Sacred}` : '<span class="text-gray-400">(未作答)</span>'}</div>
+                    </div>
+
+                    <div class="mb-12">
+                        <h2 class="text-2xl font-black mb-4 text-amber-800 bg-amber-50 p-3 rounded-xl border-l-8 border-amber-500 flex items-center gap-3">🙏 Q5. 泰雅族人如何感謝土地？</h2>
+                        <div class="text-2xl p-6 border-4 border-amber-100 bg-white rounded-2xl font-bold text-gray-700 min-h-[130px] flex items-center shadow-sm">${data.q5Thanks ? `✅ ${data.q5Thanks}` : '<span class="text-gray-400">(未作答)</span>'}</div>
+                    </div>
+
+                    <div class="mb-12">
+                        <h2 class="text-2xl font-black mb-4 text-purple-800 bg-purple-50 p-3 rounded-xl border-l-8 border-purple-500 flex items-center gap-3">🔗 Q6. 泰雅語連連看 (成功配對)</h2>
+                        <div class="text-2xl p-6 border-4 border-purple-200 bg-purple-50 rounded-2xl font-bold text-gray-800 min-h-[150px] flex flex-wrap content-center gap-4 shadow-inner">${matchedString}</div>
+                    </div>
+                    
+                    <div class="absolute bottom-6 right-8 text-gray-400 font-black text-xl">- 第 2 頁 -</div>
+                </div>
+
+                <!-- ================= 列印第三頁：Q7 心得 ================= -->
+                <div class="print-page border-t-8 border-pink-500 relative flex flex-col">
+                    <div class="absolute bottom-0 left-0 opacity-10 text-9xl transform -translate-x-4 translate-y-4">❤️</div>
+                    
+                    <div class="mb-10 mt-6 flex-grow flex flex-col">
+                        <h2 class="text-4xl font-black mb-6 text-pink-800 bg-pink-50 p-5 rounded-2xl border-l-8 border-pink-500 flex items-center gap-4 shadow-sm">
+                            <span class="text-5xl">💭</span> Q7. 課程心得與對土地說的話
+                        </h2>
+                        <div class="text-3xl p-10 border-4 border-pink-100 rounded-3xl flex-grow whitespace-pre-wrap leading-relaxed text-gray-800 bg-white shadow-inner relative z-10 font-medium">${data.q7Reflection || '<span class="text-gray-400 italic">(未作答)</span>'}</div>
+                    </div>
+                    <div class="absolute bottom-6 right-8 text-gray-400 font-black text-xl z-20">- 第 3 頁 -</div>
+                </div>
+
+                <!-- ================= 列印第四頁：Q8 未來展望與評語 ================= -->
+                <div class="print-page border-t-8 border-green-500 relative flex flex-col">
+                    <div class="absolute bottom-0 right-0 opacity-10 text-9xl transform translate-x-4 translate-y-4">🌱</div>
+                    
+                    <div class="mb-10 mt-6 flex-grow flex flex-col">
+                        <h2 class="text-4xl font-black mb-6 text-green-800 bg-green-50 p-5 rounded-2xl border-l-8 border-green-500 flex items-center gap-4 shadow-sm">
+                            <span class="text-5xl">🌟</span> Q8. 未來想自己種什麼蔬果？為什麼？
+                        </h2>
+                        <div class="text-3xl p-10 border-4 border-green-100 rounded-3xl flex-grow whitespace-pre-wrap leading-relaxed text-gray-800 bg-white shadow-inner relative z-10 font-medium">${data.q8Future || '<span class="text-gray-400 italic">(未作答)</span>'}</div>
+                    </div>
+
+                    <div class="mt-8 pt-8 pb-16 bg-gradient-to-r from-amber-50 to-amber-100 rounded-3xl border-4 border-amber-200 p-10 shadow-md relative z-10">
+                        <h3 class="text-4xl font-black mb-8 text-amber-900 flex items-center gap-3"><span class="text-5xl">👩‍🏫</span> 老師評語：</h3>
+                        <div class="border-b-4 border-dashed border-amber-600/40 w-full h-16 mb-10"></div>
+                        <div class="border-b-4 border-dashed border-amber-600/40 w-full h-16 mb-10"></div>
+                        <div class="flex justify-end items-end gap-4 mt-8">
+                            <span class="text-3xl font-black text-amber-900">簽章：</span>
+                            <div class="border-b-4 border-amber-800 w-64 h-12"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="absolute bottom-6 right-8 text-gray-400 font-black text-xl z-20">- 第 4 頁 -</div>
+                </div>
+            `;
+            
+            setTimeout(() => { window.print(); }, 800); // 稍微加長延遲確保字體和背景載入
+        }
+    </script>
+</body>
+</html>
